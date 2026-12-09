@@ -1,0 +1,42 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "JSONPlaceholder user",
+  "description": "Consumer contract for GET /users/{id}: the fields we depend on must be present, typed and non-empty. Extra fields are allowed.",
+  "type": "object",
+  "required": ["id", "name", "username", "email", "address", "phone", "website", "company"],
+  "properties": {
+    "id": { "type": "integer", "minimum": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "username": { "type": "string", "minLength": 1 },
+    "email": { "type": "string", "format": "email" },
+    "address": {
+      "type": "object",
+      "required": ["street", "suite", "city", "zipcode", "geo"],
+      "properties": {
+        "street": { "type": "string", "minLength": 1 },
+        "suite": { "type": "string", "minLength": 1 },
+        "city": { "type": "string", "minLength": 1 },
+        "zipcode": { "type": "string", "minLength": 1 },
+        "geo": {
+          "type": "object",
+          "required": ["lat", "lng"],
+          "properties": {
+            "lat": { "type": "string", "pattern": "^-?\\d+(\\.\\d+)?$" },
+            "lng": { "type": "string", "pattern": "^-?\\d+(\\.\\d+)?$" }
+          }
+        }
+      }
+    },
+    "phone": { "type": "string", "minLength": 1 },
+    "website": { "type": "string", "minLength": 1 },
+    "company": {
+      "type": "object",
+      "required": ["name", "catchPhrase", "bs"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "catchPhrase": { "type": "string", "minLength": 1 },
+        "bs": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}
