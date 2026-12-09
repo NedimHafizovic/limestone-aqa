@@ -1,0 +1,248 @@
+{
+  "info": {
+    "_postman_id": "3f6f1f0e-6a43-4f6e-9a55-6c1c3b0d2a11",
+    "name": "Limestone AQA - JSONPlaceholder",
+    "description": "Run in order: 1) list users and store the first user's id, 2) that user's posts, 3) a post that does not exist.\n\nShared status and schema checks live in the collection-level scripts. Each request's pre-request script only declares `expectedStatus` and, for array responses, `itemSchema`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. GET users - store first userId",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('expectedStatus', 200);",
+              "pm.variables.set('itemSchema', 'user');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Deterministic choice: the first user in the list.",
+              "pm.test('first user is selected and its id stored in collection variable userId', function () {",
+              "  const firstUser = pm.response.json()[0];",
+              "  pm.expect(firstUser, 'first user').to.be.an('object');",
+              "  pm.collectionVariables.set('userId', firstUser.id);",
+              "  pm.expect(Number(pm.collectionVariables.get('userId'))).to.eql(firstUser.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/users",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "users"
+          ]
+        }
+      }
+    },
+    {
+      "name": "2. GET posts of the selected user",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('expectedStatus', 200);",
+              "pm.variables.set('itemSchema', 'post');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const userId = Number(pm.collectionVariables.get('userId'));",
+              "",
+              "pm.test('every post belongs to the selected user (userId ' + userId + ')', function () {",
+              "  const posts = pm.response.json();",
+              "  pm.expect(posts, 'posts').to.be.an('array').that.is.not.empty;",
+              "  posts.forEach(function (post, i) {",
+              "    pm.expect(post.userId, 'post[' + i + '].userId').to.eql(userId);",
+              "  });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/posts?userId={{userId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "posts"
+          ],
+          "query": [
+            {
+              "key": "userId",
+              "value": "{{userId}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "3. GET missing post - 404",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// No itemSchema: the only expectation for a missing post is the status code.",
+              "pm.variables.set('expectedStatus', 404);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/posts/{{missingPostId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "posts",
+            "{{missingPostId}}"
+          ]
+        }
+      }
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Runs before every request. Clears per-request expectations so nothing leaks from the previous request;",
+          "// each request's own pre-request script then declares what applies to it.",
+          "pm.variables.set('expectedStatus', '');",
+          "pm.variables.set('itemSchema', '');"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// ---- Shared checks for every request in this collection ----",
+          "// A request declares in its pre-request script:",
+          "//   expectedStatus - HTTP status it must return (required)",
+          "//   itemSchema     - 'user' | 'post' when the body must be a non-empty array of that type (optional)",
+          "const Ajv = require('ajv');",
+          "",
+          "const nonEmptyString = { type: 'string', minLength: 1 };",
+          "const schemas = {",
+          "  user: {",
+          "    type: 'object',",
+          "    required: ['id', 'name', 'username', 'email', 'address', 'phone', 'website', 'company'],",
+          "    properties: {",
+          "      id: { type: 'integer', minimum: 1 },",
+          "      name: nonEmptyString,",
+          "      username: nonEmptyString,",
+          "      email: { type: 'string', minLength: 1, format: 'email' },",
+          "      address: {",
+          "        type: 'object',",
+          "        required: ['street', 'suite', 'city', 'zipcode', 'geo'],",
+          "        properties: {",
+          "          street: nonEmptyString,",
+          "          suite: nonEmptyString,",
+          "          city: nonEmptyString,",
+          "          zipcode: nonEmptyString,",
+          "          geo: {",
+          "            type: 'object',",
+          "            required: ['lat', 'lng'],",
+          "            properties: { lat: nonEmptyString, lng: nonEmptyString }",
+          "          }",
+          "        }",
+          "      },",
+          "      phone: nonEmptyString,",
+          "      website: nonEmptyString,",
+          "      company: {",
+          "        type: 'object',",
+          "        required: ['name', 'catchPhrase', 'bs'],",
+          "        properties: { name: nonEmptyString, catchPhrase: nonEmptyString, bs: nonEmptyString }",
+          "      }",
+          "    }",
+          "  },",
+          "  post: {",
+          "    type: 'object',",
+          "    required: ['userId', 'id', 'title', 'body'],",
+          "    properties: {",
+          "      userId: { type: 'integer', minimum: 1 },",
+          "      id: { type: 'integer', minimum: 1 },",
+          "      title: nonEmptyString,",
+          "      body: nonEmptyString",
+          "    }",
+          "  }",
+          "};",
+          "",
+          "function expectStatus(expected) {",
+          "  pm.test('status is ' + (expected || '<not declared>'), function () {",
+          "    pm.expect(expected, 'expectedStatus must be set in the request pre-request script').to.be.above(0);",
+          "    pm.response.to.have.status(expected);",
+          "  });",
+          "}",
+          "",
+          "function expectNonEmptyArrayOf(schemaName) {",
+          "  const schema = schemas[schemaName];",
+          "  const validate = new Ajv({ allErrors: true }).compile(schema);",
+          "  pm.test('body is a non-empty array where every element matches the ' + schemaName + ' schema', function () {",
+          "    pm.expect(schema, 'unknown itemSchema \"' + schemaName + '\"').to.be.an('object');",
+          "    const body = pm.response.json();",
+          "    pm.expect(body, 'response body').to.be.an('array').that.is.not.empty;",
+          "    body.forEach(function (item, i) {",
+          "      const valid = validate(item);",
+          "      pm.expect(valid, schemaName + '[' + i + ']: ' + JSON.stringify(validate.errors)).to.be.true;",
+          "    });",
+          "  });",
+          "}",
+          "",
+          "expectStatus(Number(pm.variables.get('expectedStatus')));",
+          "",
+          "const itemSchema = pm.variables.get('itemSchema');",
+          "if (itemSchema) {",
+          "  expectNonEmptyArrayOf(itemSchema);",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "userId",
+      "value": "",
+      "type": "string",
+      "description": "Set by request 1"
+    },
+    {
+      "key": "missingPostId",
+      "value": "999999",
+      "type": "string",
+      "description": "An id JSONPlaceholder does not have (posts are 1-100)"
+    }
+  ]
+}
